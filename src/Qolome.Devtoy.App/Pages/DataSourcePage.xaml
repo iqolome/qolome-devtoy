@@ -149,11 +149,16 @@
                     <PasswordBox
                         x:Name="PasswordBox"
                         Grid.Column="0"
-                        PasswordRevealMode="Hidden" />
+                        PasswordRevealMode="Hidden"
+                        IsPasswordRevealButtonEnabled="False"
+                        PreviewKeyDown="OnPasswordCopyKeyDown" />
                     <TextBox
                         x:Name="PasswordPlainBox"
                         Grid.Column="0"
                         Visibility="Collapsed"
+                        IsHitTestVisible="False"
+                        IsTabStop="False"
+                        PreviewKeyDown="OnPasswordCopyKeyDown"
                         TextChanged="OnPasswordPlainChanged" />
                     <Button
                         x:Name="RevealPasswordButton"

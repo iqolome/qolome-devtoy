@@ -1,12 +1,15 @@
 using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Qolome.Devtoy.Core.Models;
 using Qolome.Devtoy.Core.Services;
 using Qolome.Nets.Core.Data;
 using Qolome_Devtoy_App.Helpers;
 using Windows.Storage;
 using Windows.Storage.Pickers;
+using Windows.System;
+using Windows.UI.Core;
 
 namespace Qolome_Devtoy_App.Pages;
 
@@ -369,7 +372,8 @@ public sealed partial class DataSourcePage : Page
     {
         _syncingPassword = true;
         PasswordBox.Password = password ?? "";
-        PasswordPlainBox.Text = password ?? "";
+        // 未认证显示前不在明文框保留密码，避免可被复制
+        PasswordPlainBox.Text = _passwordRevealed ? (password ?? "") : "";
         _syncingPassword = false;
     }
 
@@ -379,6 +383,8 @@ public sealed partial class DataSourcePage : Page
         PasswordPlainBox.Text = PasswordBox.Password;
         PasswordBox.Visibility = Visibility.Collapsed;
         PasswordPlainBox.Visibility = Visibility.Visible;
+        PasswordPlainBox.IsHitTestVisible = true;
+        PasswordPlainBox.IsTabStop = true;
         RevealPasswordIcon.Glyph = GlyphHide;
         ToolTipService.SetToolTip(RevealPasswordButton, "隐藏密码");
         _passwordRevealed = true;
@@ -399,12 +405,51 @@ public sealed partial class DataSourcePage : Page
             PasswordBox.Password = PasswordPlainBox.Text;
         }
 
+        PasswordPlainBox.Text = "";
         PasswordPlainBox.Visibility = Visibility.Collapsed;
+        PasswordPlainBox.IsHitTestVisible = false;
+        PasswordPlainBox.IsTabStop = false;
         PasswordBox.Visibility = Visibility.Visible;
         RevealPasswordIcon.Glyph = GlyphReveal;
         ToolTipService.SetToolTip(RevealPasswordButton, "查看密码（需 Windows Hello 验证）");
         _passwordRevealed = false;
         _syncingPassword = false;
+    }
+
+    /// <summary>掩码态禁止复制/剪切密码；明文仅在 Hello 认证显示后可复制。</summary>
+    private void OnPasswordCopyKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (!IsCopyOrCutShortcut(e.Key))
+        {
+            return;
+        }
+
+        if (ReferenceEquals(sender, PasswordBox) || !_passwordRevealed)
+        {
+            e.Handled = true;
+        }
+    }
+
+    private static bool IsCopyOrCutShortcut(VirtualKey key)
+    {
+        if (key is not (VirtualKey.C or VirtualKey.X or VirtualKey.Insert))
+        {
+            return false;
+        }
+
+        var ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control);
+        if (!ctrl.HasFlag(CoreVirtualKeyStates.Down))
+        {
+            return false;
+        }
+
+        if (key == VirtualKey.Insert)
+        {
+            var shift = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift);
+            return !shift.HasFlag(CoreVirtualKeyStates.Down);
+        }
+
+        return true;
     }
 
     private async void OnSave(object sender, RoutedEventArgs e)

@@ -191,17 +191,79 @@ public static class AppDatabase
 
         await using var db = CreateContext(database);
         // EnsureCreated 仅在「库中尚无任何表」时建表；配置表（devtoy_doc 等）先存在时会跳过，
-        // 导致网络业务表缺失。此时补调 CreateTables 只创建 EF 模型中尚未存在的表。
+        // 导致网络业务表缺失。CreateTables 在「已有部分模型表」时也会整批失败，故再按脚本逐条补建。
+        await EnsureModelTablesAsync(db).ConfigureAwait(false);
+        await ApplySqlitePragmasAsync(db).ConfigureAwait(false);
+        await UpgradeSchemaAsync(db).ConfigureAwait(false);
+    }
+
+    private static async Task EnsureModelTablesAsync(NetsDbContext db)
+    {
         var created = await db.Database.EnsureCreatedAsync().ConfigureAwait(false);
-        if (!created
-            && !await TableExistsAsync(db, NetsTableNames.NetworkEnvironment).ConfigureAwait(false))
+        if (created)
+        {
+            return;
+        }
+
+        if (await TableExistsAsync(db, NetsTableNames.NetworkEnvironment).ConfigureAwait(false)
+            && await TableExistsAsync(db, NetsTableNames.DeviceType).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        try
         {
             var creator = db.GetService<IRelationalDatabaseCreator>();
             await creator.CreateTablesAsync().ConfigureAwait(false);
         }
+        catch
+        {
+            // 部分模型表已存在时整批 CreateTables 会失败，改为按脚本补缺。
+        }
 
-        await ApplySqlitePragmasAsync(db).ConfigureAwait(false);
-        await UpgradeSchemaAsync(db).ConfigureAwait(false);
+        if (await TableExistsAsync(db, NetsTableNames.DeviceType).ConfigureAwait(false)
+            && await TableExistsAsync(db, NetsTableNames.NetworkEnvironment).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        await ApplyCreateScriptIgnoringExistingAsync(db).ConfigureAwait(false);
+    }
+
+    private static async Task ApplyCreateScriptIgnoringExistingAsync(NetsDbContext db)
+    {
+        string script;
+        try
+        {
+            script = db.Database.GenerateCreateScript();
+        }
+        catch
+        {
+            return;
+        }
+
+        foreach (var batch in SplitCreateScript(script))
+        {
+            try
+            {
+                await db.Database.ExecuteSqlRawAsync(batch).ConfigureAwait(false);
+            }
+            catch
+            {
+                // 表/索引已存在
+            }
+        }
+    }
+
+    private static IEnumerable<string> SplitCreateScript(string script)
+    {
+        foreach (var part in script.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (part.Length > 0)
+            {
+                yield return part;
+            }
+        }
     }
 
     public static async Task EnsureTopologyStorageAsync()
@@ -848,10 +910,15 @@ public static class AppDatabase
     {
         NetsSqlIdentifiers.RequireKnownTableName(table);
         NetsSqlIdentifiers.RequireColumnName(column);
-        var names = await ReadColumnNamesAsync(db, table);
+        if (!await TableExistsAsync(db, table).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        var names = await ReadColumnNamesAsync(db, table).ConfigureAwait(false);
         if (!names.Contains(column))
         {
-            await db.Database.ExecuteSqlRawAsync(ddl);
+            await db.Database.ExecuteSqlRawAsync(ddl).ConfigureAwait(false);
         }
     }
 

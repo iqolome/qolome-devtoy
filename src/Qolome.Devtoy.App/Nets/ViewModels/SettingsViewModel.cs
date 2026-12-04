@@ -50,12 +50,20 @@ public partial class SettingsViewModel : ObservableObject
 
     public bool OuiUpdateEnabled => !IsOuiUpdating;
 
-    public static string PortConcurrencyDefaultText =>
+    public string PortConcurrencyDefaultHint =>
         $"本机 {Environment.ProcessorCount} 核，默认 {ScanOptions.DefaultPortScanConcurrency}（核心数 × 3）";
 
     public SettingsViewModel()
     {
-        LoadScanFromStore();
+        try
+        {
+            LoadScanFromStore();
+        }
+        catch (Exception ex)
+        {
+            ScanSettingsHint = "扫描设置加载失败：" + ex.Message;
+            OuiHint = "OUI 状态不可用：" + ex.Message;
+        }
     }
 
     private void LoadScanFromStore()

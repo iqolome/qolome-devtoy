@@ -141,11 +141,13 @@
                 <Setter Property="TextWrapping" Value="WrapWholeWords" />
                 <Setter Property="TextTrimming" Value="CharacterEllipsis" />
                 <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="IsTextSelectionEnabled" Value="True" />
             </Style>
             <Style x:Key="DevtoyTableCellTextStyle" TargetType="TextBlock">
                 <Setter Property="TextWrapping" Value="NoWrap" />
                 <Setter Property="TextTrimming" Value="CharacterEllipsis" />
                 <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="IsTextSelectionEnabled" Value="True" />
             </Style>
             <!-- 日期时间：够宽单行；挤窄时在空格处换成「日期一行 / 时间一行」 -->
             <Style x:Key="DevtoyTableDateTimeTextStyle" TargetType="TextBlock" BasedOn="{StaticResource DevtoyTableCellTextStyle}">

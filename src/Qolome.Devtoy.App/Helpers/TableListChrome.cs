@@ -64,6 +64,7 @@ public static class TableListChrome
         if (e.NewValue is true)
         {
             ApplyListChrome(list);
+            TableClipboardCopy.Attach(list);
             list.ContainerContentChanging += OnContainerContentChanging;
             list.Loaded += OnListLoadedForStickyHeader;
             list.RegisterPropertyChangedCallback(
